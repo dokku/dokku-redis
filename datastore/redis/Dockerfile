@@ -1,1 +1,1 @@
-FROM redis:8.12.1
+FROM redis:8.12.2
