@@ -1464,7 +1464,7 @@ dokku redis:reset lollipop --force
 
 ### Databases and Users
 
-A service runs in a container of its own. Several apps can share one service, and the memory its container uses, by each being linked to a database or user of its own within it, made with the following commands. Every user made in a service can use every database in it.
+A service can hold users beside its own, made with the following commands. Every user made in a service can use every database in it. See [sharing a single container](#sharing-a-single-container-between-several-apps) for how to use them to run more than one app on a service.
 
 ### create a user in the Redis service
 
@@ -1479,7 +1479,7 @@ Create a user named `painter` in the running `lollipop` service, with a generate
 dokku redis:create-user lollipop painter
 ```
 
-The user is given access to every database the service holds, and to every database made in it later. A password of your own may be given instead. It may only contain letters, digits, `.`, `_`, `~` and `-`.
+The user is given access to every database the service holds. A password of your own may be given instead. It may only contain letters, digits, `.`, `_`, `~` and `-`.
 
 ```shell
 dokku redis:create-user lollipop painter SOME_PASSWORD
@@ -1903,6 +1903,35 @@ By default the last 100 lines are shown, but a different count can be specified:
 ```shell
 dokku redis:backup-logs lollipop --tail=5
 ```
+
+### Sharing a single container between several apps
+
+Each service is a single container. Rather than running a container for every app, several apps can be linked to one service, each with a database and user of its own:
+
+```shell
+# playground, with a database and user of its own
+dokku redis:create-user lollipop painter
+dokku redis:link lollipop playground --database 1 --user painter
+
+# workshop, with a database and user of its own
+dokku redis:create-user lollipop curator
+dokku redis:link lollipop workshop --database 2 --user curator
+```
+
+Each app is then given a url of its own:
+
+```
+# playground
+REDIS_URL=redis://painter:SOME_PASSWORD@dokku-redis-lollipop:6379/1
+# workshop
+REDIS_URL=redis://curator:SOME_PASSWORD@dokku-redis-lollipop:6379/2
+```
+
+A service has 16 databases, numbered from 0, so there are none to create. An app linked without `--database` uses database 0.
+
+This keeps apps out of each other's way, but does not secure them from each other, since every user can use every database in the service.
+
+The apps also share the container itself: its version, its memory, and every `redis:stop`, `redis:restart` and `redis:upgrade`. `redis:reset` deletes the data of every app.
 
 ### Service properties
 
